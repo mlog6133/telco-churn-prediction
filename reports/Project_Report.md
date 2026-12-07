@@ -12,98 +12,79 @@
 
 ### What problem are you trying to solve?
 
-Customer churn — the rate at which customers cancel or stop using a service — is one of the most expensive and persistent problems in the telecommunications industry. This project builds a machine learning model to predict whether a given telecom customer will churn (cancel their service) based on their account characteristics, services subscribed, and billing information.
+Customers cancel their subscriptions. In telecom, that's called churn, and it's expensive. This project builds a model that predicts which customers are about to leave so the company can do something about it before they're gone.
 
-### Why is this problem important?
+### Why does this matter?
 
-Research consistently shows that acquiring a new customer costs 5 to 25 times more than retaining an existing one. For a typical mid-size telecom provider with hundreds of thousands of subscribers, even a 1% reduction in monthly churn can translate to millions of dollars in preserved revenue. The IBM Telco dataset used in this project has an overall churn rate of 26.5%, meaning more than one in four customers cancel service. If a company can identify which customers are likely to leave before they actually do, they can intervene with targeted offers — discounts, service upgrades, outreach calls — at a fraction of the cost of acquiring replacements.
+Getting a new customer costs somewhere between 5 and 25 times more than keeping one you already have. The dataset used here has a 26.5% churn rate, meaning more than 1 in 4 customers left. If a company can flag who's likely to churn and offer them a discount or a better plan, they're saving money on both ends: keeping the revenue and skipping the acquisition cost.
 
-### Who would benefit from your solution?
+### Who benefits?
 
-The primary beneficiary is the telecom business itself, specifically its customer retention team and marketing department. Customer service representatives can use churn predictions to prioritize high-risk accounts. Marketing teams can design and target retention campaigns more precisely instead of sending offers to every customer. Indirectly, customers benefit because they receive more relevant outreach rather than generic promotions.
+The retention team gets a list of high-risk accounts to call. Marketing can target people who actually need an offer instead of blasting everyone. Customers get more relevant outreach instead of random promotions they don't care about.
 
-### How can machine learning help address this problem?
+### How does machine learning help?
 
-A human analyst cannot review 7,000+ customer accounts and reliably identify which ones show patterns associated with churn. Machine learning is well-suited here because the patterns are subtle and multidimensional: a customer who is on a month-to-month contract, has fiber optic internet, pays by electronic check, and has been a customer for fewer than 12 months is statistically very likely to churn — but that combination is not obvious without analyzing thousands of past records. A trained classifier can capture these interactions automatically and score new customers in real time.
+You can't just eyeball 7,000 customer records and figure out who's leaving. The patterns are subtle. Someone on a month-to-month contract, paying for fiber optic, with only 2 months tenure, paying by electronic check... that combination is statistically very likely to churn. A trained model picks up on combinations like that across thousands of records and can score new customers in real time.
 
-### What specific outcome will the model predict?
+### What does the model predict?
 
-The model outputs a binary classification: will a customer churn (Yes) or not (No) within the next billing cycle. It also provides a churn probability (0–100%) for use in ranking customers by risk level.
+Binary classification: will this customer churn (1) or stay (0)? It also outputs a probability from 0 to 100% so customers can be ranked by risk level.
 
 ---
 
 ## Part 2: Dataset Collection and Exploration
 
-### Dataset Description and Source
+### Dataset
 
-**Dataset:** IBM Telco Customer Churn  
-**Source:** Available on [Kaggle](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) and directly from [IBM's GitHub](https://github.com/IBM/telco-customer-churn-on-icp4d)  
-**Size:** 7,043 rows × 21 columns  
-**Target variable:** `Churn` (Yes / No)
+**Name:** IBM Telco Customer Churn  
+**Source:** [Kaggle](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) / [IBM GitHub](https://github.com/IBM/telco-customer-churn-on-icp4d)  
+**Size:** 7,043 rows, 21 columns  
+**Target:** `Churn` (Yes/No)
 
-The dataset represents a fictional telecom company's customer base. Each row is one customer. The features describe the customer's demographics, account details, and which services they subscribe to.
+Each row is one customer. Features cover their demographics, what services they're subscribed to, and their billing info.
 
-### Features and Target Variable
+### Features
 
-**Demographic features:**
-- `gender` — Male or Female
-- `SeniorCitizen` — Whether the customer is a senior citizen (0/1)
-- `Partner` — Whether the customer has a partner (Yes/No)
-- `Dependents` — Whether the customer has dependents (Yes/No)
+**Demographics:** gender, SeniorCitizen, Partner, Dependents
 
-**Account features:**
-- `tenure` — Number of months the customer has been with the company (0–72)
-- `Contract` — Month-to-month, One year, or Two year
-- `PaperlessBilling` — Yes or No
-- `PaymentMethod` — Electronic check, Mailed check, Bank transfer (automatic), Credit card (automatic)
-- `MonthlyCharges` — Monthly amount charged to the customer ($18–$119)
-- `TotalCharges` — Total amount billed to date
+**Account:** tenure (months), Contract type, PaperlessBilling, PaymentMethod, MonthlyCharges, TotalCharges
 
-**Service features:**
-- `PhoneService`, `MultipleLines`
-- `InternetService` — DSL, Fiber optic, or No
-- `OnlineSecurity`, `OnlineBackup`, `DeviceProtection`, `TechSupport`
-- `StreamingTV`, `StreamingMovies`
+**Services:** PhoneService, MultipleLines, InternetService, OnlineSecurity, OnlineBackup, DeviceProtection, TechSupport, StreamingTV, StreamingMovies
 
-**Target:**
-- `Churn` — Yes if the customer left within the last month, No otherwise
+**Target:** Churn (Yes = left, No = stayed)
 
-### Data Quality Issues
+### Data Quality
 
-The dataset was largely clean with one notable issue:
+One real issue: TotalCharges was stored as a string. It had 11 rows with a space instead of a number, all belonging to customers with tenure = 0 (brand new, no billing history yet). Fixed it with `pd.to_numeric(errors='coerce')` which turned those 11 into NaN, then filled them with 0. That's the right call since a customer with no tenure has $0 in total charges.
 
-**TotalCharges stored as a string:** This column was read as a string because 11 rows contained a space character instead of a numeric value. These 11 rows correspond to customers with `tenure = 0` (brand-new customers with no billing history yet). The column was coerced to numeric using `pd.to_numeric(errors='coerce')`, converting those 11 entries to `NaN`, which were then filled with 0 (a sensible imputation: a customer with no billing history has zero total charges).
+No other missing values or duplicates.
 
-No other missing values, duplicates, or anomalous records were found.
+### EDA Findings
 
-### Exploratory Data Analysis
+**Churn rate:** 1,869 churned (26.5%) vs 5,174 stayed (73.5%). The dataset is imbalanced, which matters a lot for model selection.
 
-**Churn distribution:** 1,869 customers churned (26.5%) vs. 5,174 who did not (73.5%). The dataset is moderately imbalanced. This makes accuracy a misleading metric — a model that always predicts "No Churn" would achieve 73.5% accuracy while identifying zero churners. F1 score and ROC-AUC are more meaningful.
+**Tenure:** Churned customers averaged 18.0 months. Retained customers averaged 37.6 months. New customers churn way more.
 
-**Tenure:** Churned customers had an average tenure of 18.0 months compared to 37.6 months for retained customers. Customers in their first year are substantially more likely to churn.
+**Monthly charges:** Churned customers paid $74.44/month on average vs $61.27 for people who stayed. Higher bills, more likely to leave.
 
-**Monthly Charges:** Churned customers paid an average of $74.44/month vs. $61.27 for retained customers. Higher-paying customers appear to be more price-sensitive or more likely to find better deals elsewhere.
+**Contract type** (biggest factor):
+- Month-to-month: 42.7% churn
+- One year: 11.3% churn
+- Two year: 2.8% churn
 
-**Contract type:** This was the strongest single predictor:
-- Month-to-month: 42.7% churn rate
-- One year: 11.3% churn rate
-- Two year: 2.8% churn rate
+**Internet service:** Fiber optic customers churn around 42% vs 19% for DSL and 7% for no internet. Probably a price sensitivity issue.
 
-**Internet service:** Fiber optic customers churn at a much higher rate (~42%) than DSL customers (~19%) or customers with no internet service (~7%). This may reflect price sensitivity or service quality dissatisfaction.
+**Payment method:** Electronic check customers churn at ~45%. Automatic payment methods sit around 15-17%.
 
-**Payment method:** Electronic check customers churned at the highest rate (~45%) compared to automatic payment methods (~15–17%). Manual payment methods may correlate with less commitment or more payment friction.
+**Add-on services:** Customers without tech support or online security churned at nearly double the rate of those who had them.
 
-**Tech support and online security:** Customers without these services churned at nearly twice the rate of those who had them, suggesting that value-added services improve retention.
+### Preprocessing
 
-### Preprocessing Required
-
-Before training, the following preprocessing was applied:
-
-1. **Target encoding:** `Churn` converted from Yes/No to 1/0.
-2. **Binary feature encoding:** 12 Yes/No features encoded as 0/1 using `LabelEncoder`.
-3. **Multi-category one-hot encoding:** `InternetService` (3 categories), `Contract` (3 categories), and `PaymentMethod` (4 categories) one-hot encoded into 10 dummy columns. Final feature count: 26.
-4. **Feature scaling:** `tenure`, `MonthlyCharges`, `TotalCharges`, and `SeniorCitizen` standardized with `StandardScaler` (mean=0, std=1) for Logistic Regression. Tree-based models (Random Forest and XGBoost) used unscaled data.
-5. **Train/test split:** 80/20 stratified split preserving the 26.5% churn rate in both sets.
+1. `Churn` column converted from Yes/No to 1/0
+2. 12 binary Yes/No columns encoded as 0/1 using LabelEncoder
+3. `InternetService`, `Contract`, and `PaymentMethod` one-hot encoded (10 dummy columns total, 26 features total)
+4. tenure, MonthlyCharges, TotalCharges, SeniorCitizen scaled with StandardScaler for Logistic Regression only (tree models don't need scaling)
+5. 80/20 stratified train/test split, keeping the 26.5% churn rate in both sets
 
 ---
 
@@ -111,58 +92,46 @@ Before training, the following preprocessing was applied:
 
 ### Train/Test Split
 
-The dataset was divided into 5,634 training samples (80%) and 1,409 test samples (20%) using stratified sampling to ensure both sets maintain the original 26.5% churn rate.
+5,634 training samples (80%) and 1,409 test samples (20%), stratified so both sets maintain the 26.5% churn rate.
 
-### Models Selected
-
-Three models were trained and compared:
+### Models
 
 #### Model 1: Logistic Regression (Baseline)
 
-Logistic Regression is a natural baseline for binary classification. It is interpretable, fast to train, and provides calibrated probability estimates. The `class_weight='balanced'` parameter was used to adjust for class imbalance by up-weighting the minority class (churners). Regularization was kept at the default (`C=1.0`).
+Simple, fast, interpretable. Good starting point for binary classification. Used `class_weight='balanced'` to handle the imbalance, so the model doesn't just learn to always predict "No Churn."
 
 #### Model 2: Random Forest
 
-Random Forest is an ensemble of decision trees trained on bootstrap samples with random feature subsets. It handles non-linear interactions and mixed feature types well, and naturally provides feature importance scores. `GridSearchCV` with 5-fold cross-validation was used to tune `n_estimators`, `max_depth`, and `min_samples_split`. `class_weight='balanced'` was used here as well.
+An ensemble of decision trees that handles non-linear patterns and mixed feature types well. Also gives feature importance scores. GridSearchCV with 5-fold cross-validation tuned `n_estimators`, `max_depth`, and `min_samples_split`.
 
-Best hyperparameters found: `n_estimators=100, max_depth=10, min_samples_split=5`
+Best params: `n_estimators=100, max_depth=10, min_samples_split=5`
 
 #### Model 3: XGBoost (Best)
 
-XGBoost (Extreme Gradient Boosting) is a gradient-boosted tree ensemble that sequentially corrects prediction errors from previous trees. It performs well on structured tabular data and handles class imbalance through the `scale_pos_weight` parameter (set to the ratio of negatives to positives, approximately 2.77). `GridSearchCV` over `n_estimators`, `max_depth`, `learning_rate`, and `subsample` was used.
+Gradient boosting builds trees one at a time, each one correcting the mistakes of the last. Consistently strong on tabular data. Used `scale_pos_weight` to handle class imbalance. GridSearchCV tuned `n_estimators`, `max_depth`, `learning_rate`, and `subsample`.
 
-Best hyperparameters found: `learning_rate=0.05, max_depth=5, n_estimators=100, subsample=1.0`
+Best params: `learning_rate=0.1, max_depth=3, n_estimators=100, subsample=0.8`
 
-### Why These Algorithms
+### Why These Three?
 
-Logistic Regression serves as a simple, interpretable baseline to establish a floor. Random Forest captures non-linear feature interactions that Logistic Regression misses. XGBoost builds on Random Forest's strengths with sequential boosting, which typically outperforms bagging (Random Forest) on structured data with moderate size. The combination of these three provides both a performance comparison and insight into the problem's complexity.
-
-### Feature Engineering
-
-No new features were manually created. The standard preprocessing (encoding, scaling) was sufficient. Future work could engineer interaction terms (e.g., `tenure × contract_type`) or aggregate service bundle scores.
+Logistic Regression gives a baseline. Random Forest handles non-linearity. XGBoost typically outperforms both on structured data. Together they tell a story: how much complexity does this problem actually need?
 
 ### Model Persistence
 
-All trained models were saved with `joblib` to the `models/` directory:
-- `best_model.pkl` — XGBoost (primary)
+All models saved with joblib to `models/`:
+- `best_model.pkl` (XGBoost)
 - `random_forest_model.pkl`
 - `logistic_regression_model.pkl`
-- `scaler.pkl` — fitted StandardScaler
-- `config.pkl` — feature names and encoding configuration
+- `scaler.pkl`
+- `config.pkl` (feature names and encoding config)
 
 ---
 
 ## Part 4: Model Evaluation and Analysis
 
-### Evaluation Metrics
+### Why Not Just Use Accuracy?
 
-Given the imbalanced nature of the dataset (26.5% churn), accuracy alone is insufficient. The evaluation used:
-
-- **Accuracy:** Overall fraction of correct predictions
-- **Precision (Churn class):** Of customers predicted to churn, what fraction actually did? High precision means fewer false alarms.
-- **Recall (Churn class):** Of customers who actually churned, what fraction did the model catch? High recall means fewer missed churners.
-- **F1 Score (Churn class):** Harmonic mean of precision and recall. The primary optimization target.
-- **ROC-AUC:** Area under the Receiver Operating Characteristic curve. Measures the model's ability to rank customers by churn probability regardless of threshold. A score of 1.0 is perfect; 0.5 is random.
+A model that always predicts "No Churn" would be right 73.5% of the time. That's useless. So the focus is on F1 score (balances precision and recall) and ROC-AUC (how well the model ranks customers by risk, regardless of threshold).
 
 ### Results
 
@@ -170,89 +139,72 @@ Given the imbalanced nature of the dataset (26.5% churn), accuracy alone is insu
 |-------|----------|-----------|--------|----|---------|
 | Logistic Regression | 0.739 | 0.505 | 0.786 | 0.615 | 0.842 |
 | Random Forest | 0.754 | 0.526 | 0.746 | 0.617 | 0.840 |
-| **XGBoost** | **0.752** | **0.522** | **0.786** | **0.628** | **0.842** |
+| **XGBoost** | **0.749** | **0.518** | **0.789** | **0.625** | **0.846** |
 
-### Interpretation
+### What This Means
 
-**XGBoost is the best overall model.** It achieves the highest F1 score (0.628) and ties Logistic Regression for ROC-AUC (0.842). Its recall of 0.786 means it correctly identifies 78.6% of customers who will churn — this is the most business-critical metric, since a missed churner costs the company a lost customer.
+XGBoost wins on both F1 (0.625) and ROC-AUC (0.846). Its recall of 78.9% means it catches nearly 4 out of 5 customers who will churn. That's the number that matters most in a retention context.
 
-**Precision is relatively low (~52%) for all models.** This means that among customers flagged as high-risk, about half will not actually churn. This is acceptable in a retention campaign context: the cost of sending a retention offer to a loyal customer is small, while the cost of missing a churner is high. The business can tune the classification threshold to trade off precision and recall depending on campaign budget.
+Precision is around 52% across all models. That means about half the customers flagged as high-risk won't actually leave. That's fine. A retention offer costs a fraction of what a lost customer costs, so false positives are acceptable.
 
-**Logistic Regression performs nearly as well as XGBoost** on ROC-AUC (0.842 vs. 0.842) and significantly beats the simpler tree model expectation, suggesting the relationship between features and churn is substantially linear. This also means the model is not overfit to complex non-linear patterns.
+Logistic Regression holds its own. It's nearly tied on ROC-AUC (0.842 vs 0.846), which means the relationship between features and churn is largely linear. The added complexity of XGBoost helps, but not by a huge margin.
 
-**Accuracy of ~75% sounds modest** but is meaningful given the base rate. A naive classifier that predicts "No Churn" for every customer achieves 73.5% accuracy. All three models significantly outperform this baseline, particularly in identifying actual churners.
+### XGBoost Confusion Matrix (Test Set)
 
-### Confusion Matrices (XGBoost, test set)
+|  | Predicted: Stay | Predicted: Churn |
+|--|-----------------|-----------------|
+| **Actual: Stay** | 756 TN | 279 FP |
+| **Actual: Churn** | 79 FN | 295 TP |
 
-|  | Predicted: No Churn | Predicted: Churn |
-|--|---------------------|-----------------|
-| **Actual: No Churn** | 764 (TN) | 271 (FP) |
-| **Actual: Churn** | 80 (FN) | 294 (TP) |
-
-Out of 374 actual churners in the test set, the model caught 294 (79%). It missed 80. Of the 565 customers flagged as churners, 271 were false positives.
+Of 374 actual churners, the model caught 295. Missed 79.
 
 ### Feature Importance (XGBoost)
 
-The top predictors of churn, by XGBoost feature importance:
+Top predictors:
+1. tenure
+2. MonthlyCharges
+3. TotalCharges
+4. Contract_Month-to-month
+5. InternetService_Fiber optic
 
-1. **tenure** — The single most predictive feature. Short-tenure customers churn at dramatically higher rates.
-2. **MonthlyCharges** — Higher charges correlate strongly with churn.
-3. **TotalCharges** — Correlated with tenure; together they capture the customer's historical relationship value.
-4. **Contract_Month-to-month** — The clearest structural risk factor.
-5. **InternetService_Fiber optic** — Associated with higher charges and higher churn rates.
+This lines up exactly with the EDA findings.
 
-### Limitations and Potential Biases
+### Limitations
 
-**Temporal validity:** The dataset is static and does not reflect market conditions, pricing changes, or competitive dynamics at a specific point in time. The model assumes the past patterns will hold in the future.
-
-**Missing behavioral data:** The dataset does not include call center interactions, service outage history, or customer complaint records, all of which likely predict churn.
-
-**Geographic bias:** The dataset does not include geographic information. Churn behavior may differ significantly by region due to local competition.
-
-**Class imbalance handling:** Using `class_weight='balanced'` and `scale_pos_weight` mitigates but does not eliminate imbalance effects. SMOTE or threshold optimization could further improve minority-class recall.
-
-**No temporal validation:** A more rigorous evaluation would use time-based splitting (train on older customers, test on more recent ones) rather than random splitting.
+The dataset is static. It doesn't capture call center history, service outages, or competitive pricing. Geographic data is missing. The train/test split is random rather than time-based, which is less realistic than training on older data and testing on newer data. These are all improvements worth making in a production version.
 
 ---
 
 ## Part 5: Working Demonstration
 
-The working demonstration is implemented as two separate scripts:
+The demo runs in `predict_demo.py`. It loads the saved XGBoost model and scores three customer profiles:
 
-### predict_demo.py
+1. Month-to-month, 2 months tenure, fiber optic, $95.70/mo, electronic check: **89.3% HIGH risk**
+2. Two-year contract, 60 months tenure, DSL, tech support, bank transfer: **3.5% LOW risk**
+3. One-year contract, 24 months tenure, fiber optic, credit card: **44.3% MEDIUM risk**
 
-A Python script that loads the saved XGBoost model and runs predictions on three representative customer profiles:
+These results match the EDA exactly: short tenure + month-to-month + fiber optic is the highest-risk profile. Two-year contracts with long tenure are extremely stable.
 
-1. **High-risk customer:** Month-to-month contract, 2-month tenure, fiber optic, $95.70/month, electronic check → **86.0% churn probability (HIGH)**
-2. **Low-risk customer:** Two-year contract, 60-month tenure, DSL, tech support, automatic payment → **2.3% churn probability (LOW)**
-3. **Medium-risk customer:** One-year contract, 24-month tenure, fiber optic, senior citizen → **27.2% churn probability (LOW)**
-
-The predictions align with the EDA findings: short tenure + month-to-month contract + fiber optic is a high-churn profile, and two-year contracts with long tenure are extremely stable.
-
-### Real-World Utility
-
-A telecom company can run this model on their full customer database on a weekly or monthly basis. High-risk customers are automatically flagged for outreach. The retention team focuses effort on the highest-risk segments, using the specific risk factors surfaced by the model to craft personalized offers — for example, offering a discounted one-year contract upgrade to a month-to-month customer who is otherwise high risk.
+A real telecom company would run this weekly on their full customer database, automatically flag high-risk accounts, and route them to the retention team with personalized offer recommendations.
 
 ---
 
 ## Part 6: Final Presentation
 
-Covered separately in the accompanying slide deck.
+Covered in the accompanying slide deck.
 
 ---
 
 ## Conclusion
 
-This project demonstrates that machine learning can meaningfully address the customer churn problem in telecommunications. The XGBoost model achieved a ROC-AUC of 0.842 and correctly identified 79% of customers who churned, substantially outperforming a naive baseline. The most important predictors — contract type, tenure, monthly charges, and internet service type — align with business intuition and can directly inform retention strategy.
-
-The model's most significant limitation is precision: about half of customers flagged as high-risk are actually retained. In practice, this is an acceptable trade-off given that retention offers are low-cost compared to customer acquisition. Future improvements could include incorporating behavioral signals, time-based validation, and threshold optimization tuned to the company's specific retention campaign budget.
+The XGBoost model hit a ROC-AUC of 0.846 and correctly identified 78.9% of customers who churned. The strongest predictors (contract type, tenure, monthly charges) are things a retention team can actually act on. The model isn't perfect, but it's a practical tool that beats guessing by a wide margin.
 
 ---
 
 ## References
 
-1. IBM. (n.d.). *Telco Customer Churn Dataset.* IBM Developer. Retrieved from https://developer.ibm.com/technologies/data-science/articles/finding-meaning-in-telco-churn/
-2. Blattberg, R. C., Malthouse, E. C., & Neslin, S. A. (2009). Customer lifetime value: Empirical generalizations and some conceptual questions. *Journal of Interactive Marketing, 23*(2), 157–168.
+1. IBM. (n.d.). *Telco Customer Churn Dataset.* IBM Developer. https://developer.ibm.com/technologies/data-science/articles/finding-meaning-in-telco-churn/
+2. Blattberg, R. C., Malthouse, E. C., & Neslin, S. A. (2009). Customer lifetime value: Empirical generalizations and some conceptual questions. *Journal of Interactive Marketing, 23*(2), 157-168.
 3. Chen, T., & Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining.*
-4. Breiman, L. (2001). Random forests. *Machine Learning, 45*(1), 5–32.
-5. Verbeke, W., Dejaeger, K., Martens, D., Hur, J., & Baesens, B. (2012). New insights into churn prediction in the telecommunication sector: A profit-driven data mining approach. *European Journal of Operational Research, 218*(1), 211–229.
+4. Breiman, L. (2001). Random forests. *Machine Learning, 45*(1), 5-32.
+5. Verbeke, W., Dejaeger, K., Martens, D., Hur, J., & Baesens, B. (2012). New insights into churn prediction in the telecommunication sector. *European Journal of Operational Research, 218*(1), 211-229.
